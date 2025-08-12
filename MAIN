@@ -1,0 +1,70 @@
+import requests
+import json
+
+# A URL pública do túnel Ngrok que expõe o servidor local do LLM.
+# Certifique-se de que o servidor local esteja rodando e o Ngrok esteja ativo.
+NGROK_URL = "https://1dfb6d37caea.ngrok-free.app"
+# Assumindo que o endpoint para geração de texto é '/generate'.
+# Se o seu servidor usar um endpoint diferente (ex: '/predict', '/v1/completions'),
+# ajuste esta variável.
+API_ENDPOINT = f"{NGROK_URL}/chat"
+
+def ask_llm(prompt: str, max_tokens: int = 150, temperature: float = 0.7) -> str:
+    """
+    Envia um prompt para o LLM e retorna a resposta gerada.
+
+    Args:
+        prompt (str): O texto de entrada para o LLM.
+        max_tokens (int): O número máximo de tokens a serem gerados na resposta.
+        temperature (float): Controla a aleatoriedade da saída. Valores mais altos
+                             tornam a saída mais aleatória.
+
+    Returns:
+        str: A resposta gerada pelo LLM, ou uma mensagem de erro.
+    """
+    headers = {
+        "Content-Type": "application/json",
+    }
+    payload = {
+        "message": prompt,
+        "max_tokens": max_tokens,
+    }
+
+    try:
+        response = requests.post(API_ENDPOINT, headers=headers, json=payload)
+        response.raise_for_status()  # Levanta um erro para códigos de status ruins (4xx ou 5xx)
+
+        # A estrutura da resposta pode variar dependendo da implementação do servidor.
+        # Assumimos que a resposta JSON contém uma chave 'generated_text' ou similar.
+        # Ajuste conforme necessário com base na estrutura real da sua resposta.
+        response_data = response.json()
+        
+        # A resposta do servidor contém a chave "response"
+        if "response" in response_data:
+            return response_data["response"]
+        else:
+            return f"Erro: Chave 'response' não encontrada na resposta. Resposta completa: {response_data}"
+
+    except requests.exceptions.RequestException as e:
+        return f"Erro ao conectar ao LLM: {e}"
+    except json.JSONDecodeError:
+        return f"Erro ao decodificar a resposta JSON. Resposta recebida: {response.text}"
+
+if __name__ == "__main__":
+    print("Cliente LLM iniciado. Digite seu prompt ou 'sair' para terminar.")
+
+    while True:
+        user_input = input("Você: ")
+        if user_input.lower() == 'sair':
+            break
+
+        if not user_input.strip():
+            print("Por favor, insira um prompt.")
+            continue
+
+        # Exemplo de como chamar a função ask_llm
+        # Você pode ajustar max_tokens e temperature conforme necessário
+        llm_response = ask_llm(user_input, max_tokens=200, temperature=0.8)
+        print(f"LLM: {llm_response}")
+
+    print("Cliente LLM encerrado.")
